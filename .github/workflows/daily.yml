@@ -2,7 +2,7 @@ name: Daily repo stats
 
 on:
   schedule:
-    - cron: "17 7 * * *" # 12:17 PM in Pakistan
+    - cron: "17 * * * *" # 12:17 PM in Pakistan
   workflow_dispatch:
 
 permissions:
