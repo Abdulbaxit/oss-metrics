@@ -1,33 +1,44 @@
-name: Daily repo stats
+name: Repo stats
 
 on:
   schedule:
-    - cron: "17 * * * *" # 12:17 PM in Pakistan
+    - cron: "17 * * * *" # every hour at :17
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: repo-stats
+
 jobs:
   snapshot:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
 
-      - name: Save today's stats
+      - name: Save current stats
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          today=$(date -u +%F)
+          set -euo pipefail
+          now=$(date -u +%Y-%m-%dT%H:%MZ)
           [ -f stats.csv ] || echo "date,repo,stars,forks" > stats.csv
           gh api --paginate "users/${{ github.repository_owner }}/repos?per_page=100" \
             --jq '.[] | [.name, .stargazers_count, .forks_count] | @csv' \
-            | sed "s/^/$today,/" >> stats.csv
+            | sed "s/^/$now,/" > /tmp/new.csv
+          cat /tmp/new.csv >> stats.csv
 
       - name: Commit and push
         run: |
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ vars.COMMIT_EMAIL }}"
           git add stats.csv
-          git commit -m "Add repo stats for $(date -u +%F)"
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "Add repo stats for $(date -u +'%F %H:%M') UTC"
           git push
